@@ -1,0 +1,96 @@
+C51 COMPILER V9.54   BSP_25Q04                                                             06/03/2026 22:52:44 PAGE 1   
+
+
+C51 COMPILER V9.54, COMPILATION OF MODULE BSP_25Q04
+OBJECT MODULE PLACED IN .\Objects\bsp_25Q04.obj
+COMPILER INVOKED BY: D:\keil project\C51\BIN\C51.EXE bsp_25Q04.c LARGE OPTIMIZE(8,SPEED) BROWSE DEBUG OBJECTEXTEND PRINT
+                    -(.\Listings\bsp_25Q04.lst) TABS(2) OBJECT(.\Objects\bsp_25Q04.obj)
+
+line level    source
+
+   1          #include "bsp_25q04.h"
+   2           
+   3           
+   4          
+   5          #if 0
+              void vSet25QWriteEN(void)
+              {
+               
+                PinSpiCs = 0 ; 
+                vSpiWrite1Byte(0x06);
+                PinSpiCs = 1 ; 
+              }
+              
+              
+              
+              void vErase25QBlock (unsigned char u8Block)
+              {
+                 vSet25QWriteEN();
+               
+                PinSpiCs = 0 ; 
+                vSpiWrite1Byte(0x52); 
+                vSpiWrite1Byte(0x00);
+                vSpiWrite1Byte(0x00);
+                vSpiWrite1Byte(u8Block);
+                
+                PinSpiCs = 1;
+              }
+              
+              
+              
+              
+              unsigned char u8Read25Q1Byte(unsigned long u32Address)
+              {
+                unsigned char u8Data ;
+                PinSpiCs = 0 ;  
+                
+                
+                vSpiWrite1Byte(0x03);
+                vSpiWrite1Byte((u32Address >>16) & 0x0000ff);
+                vSpiWrite1Byte((u32Address >>8) & 0x0000ff);
+                vSpiWrite1Byte((u32Address  ) & 0x0000ff);
+                
+                u8Data = u8SpiRead1Byte(); 
+                PinSpiCs = 1 ;
+                
+              return u8Data ;
+              
+              
+              }
+              
+              #endif
+  52          
+  53          
+  54          
+C51 COMPILER V9.54   BSP_25Q04                                                             06/03/2026 22:52:44 PAGE 2   
+
+  55          void vRead25QnByte(unsigned long u32Address,unsigned char n,unsigned char *u8Data)
+  56          {
+  57   1        unsigned char i;
+  58   1        PinSpiCs = 0 ;  
+  59   1        vSpiWrite1Byte(0x03);
+  60   1        vSpiWrite1Byte((u32Address >>16) & 0x0000ff);
+  61   1        vSpiWrite1Byte((u32Address >>8) & 0x0000ff);
+  62   1        vSpiWrite1Byte((u32Address  ) & 0x0000ff);
+  63   1        for(i = 0 ;i < n ;i++)  
+  64   1          u8Data[i] = u8SpiRead1Byte();
+  65   1        PinSpiCs = 1 ;
+  66   1      }
+  67          
+  68          
+  69          
+  70          
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =    131    ----
+   CONSTANT SIZE    =   ----    ----
+   XDATA SIZE       =   ----       9
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =   ----    ----
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

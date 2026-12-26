@@ -1,0 +1,475 @@
+C51 COMPILER V9.54   OLED12864                                                             06/03/2026 22:52:44 PAGE 1   
+
+
+C51 COMPILER V9.54, COMPILATION OF MODULE OLED12864
+OBJECT MODULE PLACED IN .\Objects\OLED12864.obj
+COMPILER INVOKED BY: D:\keil project\C51\BIN\C51.EXE OLED12864.c LARGE OPTIMIZE(8,SPEED) BROWSE DEBUG OBJECTEXTEND PRINT
+                    -(.\Listings\OLED12864.lst) TABS(2) OBJECT(.\Objects\OLED12864.obj)
+
+line level    source
+
+   1          #include <STC15F2K60S2.H>
+   2          #include "OLED12864.h"
+   3          #include "FONT.h"
+   4          #include "bsp_25Q04.h"
+   5          
+   6          // 汉字字模缓存
+   7          static unsigned char data u8FontBuffer[32] = {0};
+   8          
+   9          
+  10          /*------------------------------------------------
+  11                              写入命令
+  12          ------------------------------------------------*/
+  13          void OLED_WriteCommand(unsigned char Cmd)
+  14          {
+  15   1        IIC_Write( OLED12864_Addr , 0x00, &Cmd, 1, NACK );
+  16   1      }
+  17          
+  18          
+  19          /*------------------------------------------------
+  20                              写入数据
+  21          ------------------------------------------------*/
+  22          void OLED_WriteData(unsigned char Dat)
+  23          {
+  24   1        IIC_Write( OLED12864_Addr , 0x40, &Dat, 1, NACK );
+  25   1      }
+  26          
+  27          
+  28          
+  29          /**
+  30            * @brief  OLED设置光标位置
+  31            * @param  Y 以左上角为原点，向下方向的坐标，范围：0~7
+  32            * @param  X 以左上角为原点，向右方向的坐标，范围：0~127
+  33            * @retval 无
+  34            */
+  35          void OLED_SetCursor(unsigned char Y, unsigned char X)
+  36          {
+  37   1        OLED_WriteCommand(0xB0 | Y);                  //设置Y位置
+  38   1        OLED_WriteCommand(0x10 | ((X & 0xF0) >> 4));  //设置X位置高4位
+  39   1        OLED_WriteCommand(0x00 | (X & 0x0F));         //设置X位置低4位
+  40   1      }
+  41          
+  42          /**
+  43            * @brief  OLED清屏
+  44            * @param  无
+  45            * @retval 无
+  46            */
+  47          void OLED_Clear(void)
+  48          {  
+  49   1        unsigned char i, j;
+  50   1        for (j = 0; j < 8; j++)
+  51   1        {
+  52   2          OLED_SetCursor(j, 0);
+  53   2          for(i = 0; i < 128; i++)
+  54   2          {
+C51 COMPILER V9.54   OLED12864                                                             06/03/2026 22:52:44 PAGE 2   
+
+  55   3            OLED_WriteData(0x00);
+  56   3          }
+  57   2        }
+  58   1      }
+  59          
+  60          //显示8*16字符
+  61          //x:列（0~127）   y:行（0~7） nChar:字符
+  62          void OLED_ShowChar(unsigned char y,unsigned char x,char nChar)
+  63          {
+  64   1        unsigned char i;
+  65   1        
+  66   1        //显示上半部分内容
+  67   1        OLED_SetCursor( y, x ); 
+  68   1        for (i = 0; i < 8; i++) OLED_WriteData( asc2_1608[nChar-0x20][i][0]);
+  69   1        
+  70   1        //显示下半部分内容
+  71   1        OLED_SetCursor( y+1, x ); 
+  72   1        for (i = 0; i < 8; i++) OLED_WriteData( asc2_1608[nChar-0x20][i][1]); 
+  73   1      }
+  74          
+  75          //显示13*32字符
+  76          //x:列（0~127）   y:行（0~7） nChar:字符('0'~'9')
+  77          void OLED_ShowChar32(unsigned char y,unsigned char x,char nChar)
+  78          {
+  79   1        unsigned char i;
+  80   1        
+  81   1        OLED_SetCursor( y, x ); 
+  82   1        for (i = 0; i < 16; i++)  OLED_WriteData( asc2_3216[nChar-'0'][i][0]);
+  83   1        
+  84   1        OLED_SetCursor( y+1, x ); 
+  85   1        for (i = 0; i < 16; i++)  OLED_WriteData( asc2_3216[nChar-'0'][i][1]);
+  86   1        
+  87   1        OLED_SetCursor( y+2, x ); 
+  88   1        for (i = 0; i < 16; i++)  OLED_WriteData( asc2_3216[nChar-'0'][i][2]);
+  89   1        
+  90   1        OLED_SetCursor( y+3, x ); 
+  91   1        for (i = 0; i < 16; i++)  OLED_WriteData( asc2_3216[nChar-'0'][i][3]);
+  92   1      }
+  93          
+  94          ///**
+  95          //  * @brief  OLED显示字符串
+  96          //  * @param  y 起始行位置，范围：0~7
+  97          //  * @param  x 起始列位置，范围：0~127
+  98          //  * @param  String 要显示的字符串，范围：ASCII可见字符
+  99          //  * @retval 无
+ 100          //  */
+ 101          // 
+ 102          ////OLED显示英文字符串
+ 103          //void OLED_ShowEnglishString(unsigned char y, unsigned char x, unsigned char *pChar)
+ 104          //{
+ 105          
+ 106          //  while (*pChar)  
+ 107          //  { 
+ 108          //    OLED_ShowChar( y, x, *pChar);
+ 109          //    
+ 110          //    pChar ++;
+ 111          //    if( x<120 ) 
+ 112          //    { 
+ 113          //      x += 8 ;
+ 114          //    }
+ 115          //    else
+ 116          //    {
+C51 COMPILER V9.54   OLED12864                                                             06/03/2026 22:52:44 PAGE 3   
+
+ 117          //      if( y<5 )
+ 118          //      {
+ 119          //        y += 2;
+ 120          //        x = 0;
+ 121          //      }
+ 122          //      else break;
+ 123          //    }
+ 124          //  }
+ 125          //}
+ 126          
+ 127          
+ 128          
+ 129          
+ 130          /**
+ 131            * @brief  从字库中查找出字模,存入全局变量 u8FontBuffer
+ 132            * @param  pCharact 要显示的一个字符
+ 133            * @retval 无
+ 134            */
+ 135          static void Get_HzMat(unsigned char *pCharact )
+ 136          {       
+ 137   1        unsigned char data  q,w;
+ 138   1        unsigned long data  Flash_Offset;
+ 139   1        
+ 140   1        q = pCharact[0] - 0xA1;
+ 141   1        w = pCharact[1] - 0xA1;
+ 142   1        Flash_Offset = ( 94 * q + w );
+ 143   1        Flash_Offset *= 32; //得到字库中的字节偏移量
+ 144   1      
+ 145   1        vRead25QnByte( Flash_Offset, 32, u8FontBuffer );  
+ 146   1      }
+ 147          
+ 148          /**
+ 149            * @brief  OLED显示一个汉字
+ 150            * @param  y 行位置，范围：0~7
+ 151            * @param  x 列位置，范围：0~127
+ 152            * @param  pCharact 要显示的一个字符，范围：汉字字符 从汉字库中获取
+ 153            * @retval 无
+ 154            */
+ 155          void OLED_ShowCharact16(unsigned char y, unsigned char x, unsigned char *pCharact)
+ 156          {
+ 157   1        unsigned char i;
+ 158   1        
+ 159   1        Get_HzMat( pCharact );  
+ 160   1        
+ 161   1        //显示上半部分内容
+ 162   1        OLED_SetCursor( y, x ); 
+ 163   1        for (i = 0; i < 16; i++)  OLED_WriteData( u8FontBuffer[i]);
+ 164   1        
+ 165   1        //显示下半部分内容
+ 166   1        OLED_SetCursor( y+1, x ); 
+ 167   1        for (i = 0; i < 16; i++)  OLED_WriteData( u8FontBuffer[i+16]);
+ 168   1      }
+ 169          
+ 170          
+ 171          ////OLED显示中文字符串
+ 172          //void OLED_ShowChineseString(unsigned char y, unsigned char x, unsigned char *pStr)
+ 173          //{
+ 174          //  
+ 175          //  while (*pStr)   
+ 176          //  {
+ 177          //    OLED_ShowCharact16( y, x, pStr);  
+ 178          //    pStr += 2;
+C51 COMPILER V9.54   OLED12864                                                             06/03/2026 22:52:44 PAGE 4   
+
+ 179          //    
+ 180          //    if( x<112 ) 
+ 181          //    {
+ 182          //      x += 16 ;
+ 183          //    }
+ 184          //    else
+ 185          //    {
+ 186          //      if( y<5 )
+ 187          //      {
+ 188          //        y += 2;
+ 189          //        x = 0;
+ 190          //      }
+ 191          //      else break;
+ 192          //    }
+ 193          //  }
+ 194          //}
+ 195          
+ 196          
+ 197          //OLED显示中英文字符串
+ 198          void OLED_ShowString(unsigned char y, unsigned char x, unsigned char *pStr)
+ 199          {
+ 200   1       
+ 201   1        while (*pStr)   
+ 202   1        {
+ 203   2          //英文字符
+ 204   2          if(*pStr < 128)
+ 205   2          {
+ 206   3            OLED_ShowChar( y, x, *pStr);
+ 207   3            pStr ++;
+ 208   3            if( x<120 ) 
+ 209   3            { 
+ 210   4              x += 8 ;
+ 211   4            }
+ 212   3            else
+ 213   3            {
+ 214   4              if( y<5 )
+ 215   4              {
+ 216   5                y += 2;
+ 217   5                x = 0;
+ 218   5              }
+ 219   4              else break;
+ 220   4            }
+ 221   3          }
+ 222   2          //中文字符
+ 223   2          else      
+ 224   2          {
+ 225   3            OLED_ShowCharact16( y, x, pStr);  
+ 226   3            pStr += 2;
+ 227   3            
+ 228   3            if( x<112 ) 
+ 229   3            {
+ 230   4              x += 16 ;
+ 231   4            }
+ 232   3            else
+ 233   3            {
+ 234   4              if( y<5 )
+ 235   4              {
+ 236   5                y += 2;
+ 237   5                x = 0;
+ 238   5              }
+ 239   4              else break;
+ 240   4            }
+C51 COMPILER V9.54   OLED12864                                                             06/03/2026 22:52:44 PAGE 5   
+
+ 241   3          }
+ 242   2        } 
+ 243   1      }
+ 244          
+ 245          
+ 246          
+ 247          /**
+ 248            * @brief  OLED初始化
+ 249            * @param  无
+ 250            * @retval 无
+ 251            */
+ 252          void OLED_Init(void)
+ 253          {
+ 254   1         
+ 255   1        unsigned char i ;
+ 256   1        
+ 257   1        for (i = 0; i < 10; i++)      //上电延时
+ 258   1        {
+ 259   2           
+ 260   2        }
+ 261   1        
+ 262   1        
+ 263   1        OLED_WriteCommand(0xAE);  //关闭显示
+ 264   1        
+ 265   1        OLED_WriteCommand(0xD5);  //设置显示时钟分频比/振荡器频率
+ 266   1        OLED_WriteCommand(0x80);
+ 267   1        
+ 268   1        OLED_WriteCommand(0xA8);  //设置多路复用率
+ 269   1        OLED_WriteCommand(0x3F);
+ 270   1        
+ 271   1        OLED_WriteCommand(0xD3);  //设置显示偏移
+ 272   1        OLED_WriteCommand(0x00);
+ 273   1        
+ 274   1        OLED_WriteCommand(0x40);  //设置显示开始行
+ 275   1        
+ 276   1        OLED_WriteCommand(0xA1);  //设置左右方向，0xA1正常 0xA0左右反置
+ 277   1        OLED_WriteCommand(0xC8);  //设置上下方向，0xC8正常 0xC0上下反置
+ 278   1      
+ 279   1      
+ 280   1        
+ 281   1        OLED_WriteCommand(0xDA);  //设置COM引脚硬件配置
+ 282   1        OLED_WriteCommand(0x12);
+ 283   1        
+ 284   1        OLED_WriteCommand(0x81);  //设置对比度控制
+ 285   1        OLED_WriteCommand(0xCF);
+ 286   1      
+ 287   1        OLED_WriteCommand(0xD9);  //设置预充电周期
+ 288   1        OLED_WriteCommand(0xF1);
+ 289   1      
+ 290   1        OLED_WriteCommand(0xDB);  //设置VCOMH取消选择级别
+ 291   1        OLED_WriteCommand(0x30);
+ 292   1      
+ 293   1      
+ 294   1      //  OLED_WriteCommand(0x20);  //设置 行地址+1 
+ 295   1      //  OLED_WriteCommand(0x00);  //设置 行地址+1 
+ 296   1      
+ 297   1        OLED_WriteCommand(0xA4);  //设置整个显示打开/关闭
+ 298   1      
+ 299   1        OLED_WriteCommand(0xA6);  //设置正常/倒转显示
+ 300   1      
+ 301   1        OLED_Clear();       //OLED清屏
+ 302   1        
+C51 COMPILER V9.54   OLED12864                                                             06/03/2026 22:52:44 PAGE 6   
+
+ 303   1        OLED_WriteCommand(0x8D);  //设置充电泵
+ 304   1        OLED_WriteCommand(0x14);
+ 305   1      
+ 306   1        OLED_WriteCommand(0xAF);  //开启显示
+ 307   1        
+ 308   1      }
+ 309          
+ 310          
+ 311          
+ 312          
+ 313          
+ 314          
+ 315          
+ 316          
+ 317          
+ 318          
+ 319          #if 0 
+              /**
+                * @brief  OLED次方函数
+                * @retval 返回值等于X的Y次方
+                */
+              
+              
+              unsigned char OLED_Pow(unsigned char X, unsigned char Y)
+              {
+                unsigned char Result = 1;
+                while (Y--)
+                {
+                  Result *= X;
+                }
+                return Result;
+              }
+              
+              
+              /**
+                * @brief  OLED显示数字（十进制，正数）
+                * @param  Line 起始行位置，范围：1~4
+                * @param  Column 起始列位置，范围：1~16
+                * @param  Number 要显示的数字，范围：0~4294967295
+                * @param  Length 要显示数字的长度，范围：1~10
+                * @retval 无
+                */
+              
+               
+              void OLED_ShowNum(unsigned char Line, unsigned char Column, unsigned char Number, unsigned char Length)
+              {
+                unsigned char i;
+                for (i = 0; i < Length; i++)              
+                {
+                  OLED_ShowChar(Line, Column + i, Number / OLED_Pow(10, Length - i - 1) % 10 + '0');
+                }
+              }
+               
+              
+              /**
+                * @brief  OLED显示数字（十进制，带符号数）
+                * @param  Line 起始行位置，范围：1~4
+                * @param  Column 起始列位置，范围：1~16
+                * @param  Number 要显示的数字，范围：-2147483648~2147483647
+                * @param  Length 要显示数字的长度，范围：1~10
+                * @retval 无
+                */
+C51 COMPILER V9.54   OLED12864                                                             06/03/2026 22:52:44 PAGE 7   
+
+              
+               
+              void OLED_ShowSignedNum(unsigned char Line, unsigned char Column, char Number, unsigned char Length)
+              {
+                unsigned char i;
+                unsigned char Number1;
+                if (Number >= 0)
+                {
+                  OLED_ShowChar(Line, Column, '+');
+                  Number1 = Number;
+                }
+                else
+                {
+                  OLED_ShowChar(Line, Column, '-');
+                  Number1 = -Number;
+                }
+                for (i = 0; i < Length; i++)              
+                {
+                  OLED_ShowChar(Line, Column + i + 1, Number1 / OLED_Pow(10, Length - i - 1) % 10 + '0');
+                }
+              }
+               
+              
+              
+              /**
+                * @brief  OLED显示数字（十六进制，正数）
+                * @param  Line 起始行位置，范围：1~4
+                * @param  Column 起始列位置，范围：1~16
+                * @param  Number 要显示的数字，范围：0~0xFFFFFFFF
+                * @param  Length 要显示数字的长度，范围：1~8
+                * @retval 无
+                */
+              
+               
+              void OLED_ShowHexNum(unsigned char Line, unsigned char Column, unsigned char Number, unsigned char Length)
+              {
+                unsigned char i, SingleNumber;
+                for (i = 0; i < Length; i++)              
+                {
+                  SingleNumber = Number / OLED_Pow(16, Length - i - 1) % 16;
+                  if (SingleNumber < 10)
+                  {
+                    OLED_ShowChar(Line, Column + i, SingleNumber + '0');
+                  }
+                  else
+                  {
+                    OLED_ShowChar(Line, Column + i, SingleNumber - 10 + 'A');
+                  }
+                }
+              }
+               
+              
+              
+              /**
+                * @brief  OLED显示数字（二进制，正数）
+                * @param  Line 起始行位置，范围：1~4
+                * @param  Column 起始列位置，范围：1~16
+                * @param  Number 要显示的数字，范围：0~1111 1111 1111 1111
+                * @param  Length 要显示数字的长度，范围：1~16
+                * @retval 无
+                */
+              
+C51 COMPILER V9.54   OLED12864                                                             06/03/2026 22:52:44 PAGE 8   
+
+               
+              void OLED_ShowBinNum(unsigned char Line, unsigned char Column, unsigned char Number, unsigned char Length)
+              {
+                unsigned char i;
+                for (i = 0; i < Length; i++)              
+                {
+                  OLED_ShowChar(Line, Column + i, Number / OLED_Pow(2, Length - i - 1) % 2 + '0');
+                }
+              }
+              
+              #endif
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =   1000    ----
+   CONSTANT SIZE    =   2320    ----
+   XDATA SIZE       =   ----      21
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =     32       6
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

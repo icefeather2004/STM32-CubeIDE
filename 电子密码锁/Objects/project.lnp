@@ -1,0 +1,11 @@
+".\Objects\main.obj",
+".\Objects\bsp_25Q04.obj",
+".\Objects\IIC.obj",
+".\Objects\OLED12864.obj",
+".\Objects\SPI.obj",
+".\Objects\keypad.obj",
+".\Objects\relay.obj",
+".\Objects\sys.obj",
+".\Objects\rc522.obj" 
+TO ".\Objects\project" 
+PRINT(".\Listings\project.m51") RAMSIZE(256) 

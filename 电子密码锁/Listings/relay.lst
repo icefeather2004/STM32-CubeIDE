@@ -1,0 +1,58 @@
+C51 COMPILER V9.54   RELAY                                                                 06/03/2026 22:52:44 PAGE 1   
+
+
+C51 COMPILER V9.54, COMPILATION OF MODULE RELAY
+OBJECT MODULE PLACED IN .\Objects\relay.obj
+COMPILER INVOKED BY: D:\keil project\C51\BIN\C51.EXE relay.c LARGE OPTIMIZE(8,SPEED) BROWSE DEBUG OBJECTEXTEND PRINT(.\L
+                    -istings\relay.lst) TABS(2) OBJECT(.\Objects\relay.obj)
+
+line level    source
+
+   1          /*
+   2           * relay.c
+   3           *
+   4           *  Created on: Apr 14, 2026
+   5           *      Author: ice feather
+   6           */
+   7          
+   8          #include "relay.h"
+   9          
+  10          void relay_control(unsigned char n)//继电器控制
+  11          {
+  12   1        static uint32_t relay_count=0;
+  13   1        if(n!=0)
+  14   1        {
+  15   2          RELAY=1;//继电器开
+  16   2          relay_count++;
+  17   2          if(relay_count>=5000)//五秒钟时间到
+  18   2          {
+  19   3            relay_count=0;
+  20   3            RELAY=0;//继电器关
+  21   3            RELAY_FLAG=0;//触发标志位置0
+  22   3            SWITCH_FLAG=0;//触发标志位置0
+  23   3          }
+  24   2        }
+  25   1        else
+  26   1        {
+  27   2          RELAY=0;//继电器关
+  28   2          relay_count=0;//计数清零
+  29   2      
+  30   2        }
+  31   1      
+  32   1      }
+  33          
+  34          
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =     59    ----
+   CONSTANT SIZE    =   ----    ----
+   XDATA SIZE       =      2    ----
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =   ----    ----
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

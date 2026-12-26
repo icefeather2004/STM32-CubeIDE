@@ -1,0 +1,180 @@
+C51 COMPILER V9.54   SYS                                                                   06/03/2026 22:52:44 PAGE 1   
+
+
+C51 COMPILER V9.54, COMPILATION OF MODULE SYS
+OBJECT MODULE PLACED IN .\Objects\sys.obj
+COMPILER INVOKED BY: D:\keil project\C51\BIN\C51.EXE sys.c LARGE OPTIMIZE(8,SPEED) BROWSE DEBUG OBJECTEXTEND PRINT(.\Lis
+                    -tings\sys.lst) TABS(2) OBJECT(.\Objects\sys.obj)
+
+line level    source
+
+   1          /*
+   2           * sys.c
+   3           *
+   4           *  Created on: Dec 15, 2025
+   5           *      Author: ice feather
+   6           */
+   7          #include "sys.h"
+   8          
+   9          void RFID_Systick()//200ms置1标志位 启动RFID寻卡函数
+  10          {
+  11   1        static uint8_t Count;
+  12   1        Count++;
+  13   1        if(Count>=200)
+  14   1        {
+  15   2          Count=0;
+  16   2          RFIDCheck_Flag=1;
+  17   2        }
+  18   1      }
+  19          
+  20          void oled_clear(uint8_t n)//OLED清屏函数
+  21          {
+  22   1        if(OLED_CLEARFLAG==1)
+  23   1        {
+  24   2          static uint8_t countup;
+  25   2            countup++;
+  26   2            if(countup==n)
+  27   2            {
+  28   3              countup=0;
+  29   3              OLED_CLEARFLAG=0;
+  30   3            }
+  31   2      
+  32   2        }
+  33   1      
+  34   1      }
+  35          
+  36          
+  37          /* relayflag在密码输入正确后会置1触发继电器开锁函数，
+  38           * 继电器延时5s后会置0relayflag标志位，蜂鸣器的工作
+  39           * 机制是锁开以后鸣叫两声然后关闭，开锁成功以后relay
+  40           * flag标志位为1，第一次进入此函数，laststate的初始值
+  41           * 是0，这两种条件同时满足会触发蜂鸣器函数的第一个if
+  42           * 判断，此时运行标志位run变成1接下来把relayflag(n)
+  43           * 的值赋给laststate，接下来执行第二个if判断，run=1
+  44           * 满足条件，蜂鸣器鸣叫两声后静音，run标志位置0，蜂鸣
+  45           * 器函数在中断回调函数里面每隔1ms调用一次，在5s内也
+  46           * 就是继电器延时还未结束并把relayflag开锁标志位清0时
+  47           * 一定会继续调用蜂鸣器函数多次直至继电器延时结束，此
+  48           * 时由于上一次laststate得到relayflag(n)的赋值变成1，
+  49           * 无法进入第一个if判断，运行标志位未启用，接下来再次
+  50           * 将relayflag的值赋给laststate，由于运行标志位未启用
+  51           * 所以进入不了第二个if判断，蜂鸣器无响应退出函数再次
+  52           * 进入，重复执行直到继电器延时结束，relayflag变成0，
+  53           * 此时再次调用蜂鸣器函数，依然无法进入第一个if判断，
+  54           * 接着将relayflag(n)的值0赋给laststate，重置了last
+C51 COMPILER V9.54   SYS                                                                   06/03/2026 22:52:44 PAGE 2   
+
+  55           * state的状态，为下一次触发作准备
+  56           * */
+  57          
+  58          
+  59          void buzzer_ring(uint8_t n)//门打开以后，蜂鸣器鸣叫两次后停止,由标志位RELAY_FLAG控制
+  60          {
+  61   1        static uint16_t i;
+  62   1        static uint16_t count;
+  63   1        static uint8_t laststate=0;
+  64   1        static uint8_t flag=1;
+  65   1        static uint8_t run;//运行标志位
+  66   1      
+  67   1        if(laststate==0 && n==1)
+  68   1        {
+  69   2          run=1;//程序运行标志位
+  70   2        }
+  71   1        laststate=n;//将relay_flag标志位的值1赋给laststate
+  72   1        if(run==1)
+  73   1        {
+  74   2          count++;
+  75   2      
+  76   2          if(count>=100)//蜂鸣器100ms响一次
+  77   2          {
+  78   3            count=0;
+  79   3            
+  80   3            BUZZER=flag;//flag标志位控制蜂鸣器引脚电平
+  81   3            
+  82   3            flag=!flag;//翻转蜂鸣器引脚电平
+  83   3            i++;
+  84   3      
+  85   3            if(i>=4)//翻转4次，蜂鸣器响两声
+  86   3            {
+  87   4              i=0;
+  88   4              
+  89   4              BUZZER=0;//关闭蜂鸣器
+  90   4              run=0;//运行标志位置0，防止蜂鸣器重复触发
+  91   4            }
+  92   3          }
+  93   2        }
+  94   1      }
+  95          
+  96          void LED_Flash()//LED工作指示灯
+  97          {
+  98   1        static unsigned int count;
+  99   1        count++;
+ 100   1        if(count>=1000)
+ 101   1        {
+ 102   2          count=0;
+ 103   2          WORK=~WORK;
+ 104   2        }
+ 105   1      }
+ 106          void Timer0_Init(void)    //定时器：1毫秒调用一次
+ 107          {
+ 108   1        AUXR &= 0x7F;     //定时器时钟12T模式
+ 109   1        TMOD &= 0xF0;     //设置定时器模式
+ 110   1        TL0 = 0x66;       //设置定时初始值
+ 111   1        TH0 = 0xFC;       //设置定时初始值
+ 112   1        TF0 = 0;        //清除TF0标志
+ 113   1        TR0 = 1;        //定时器0开始计时
+ 114   1        
+ 115   1        //EA=1;
+ 116   1        
+C51 COMPILER V9.54   SYS                                                                   06/03/2026 22:52:44 PAGE 3   
+
+ 117   1        ET0=1;//软件生成的函数没有，需要添加
+ 118   1        EA=1;//软件生成的函数没有，需要添加
+ 119   1        PT0=0;//软件生成的函数没有，需要添加
+ 120   1      }
+ 121          
+ 122          void Timer0_tic() interrupt 1 
+ 123          {
+ 124   1      //    TL0 = 0xCD;       //设置定时初始值
+ 125   1      //    TH0 = 0xD4;       //设置定时初始值
+ 126   1        
+ 127   1      //  TL0 = 0x66;       //设置定时初始值
+ 128   1      //  TH0 = 0xFC;       //设置定时初始值
+ 129   1        
+ 130   1          relay_control(RELAY_FLAG | SWITCH_FLAG);//在外部使用密码，室内使用按键开门，且只有�
+             -�外部输入密码时会触发蜂鸣器，内部按键开门蜂鸣器不响
+ 131   1          oled_clear(255);
+ 132   1          buzzer_ring(RELAY_FLAG);
+ 133   1          Key_SysTick();
+ 134   1          LED_Flash();
+ 135   1          RFID_Systick();
+ 136   1      }
+ 137          
+ 138          void delayms(uint ms)
+ 139          {
+ 140   1        uint msi,msj;
+ 141   1        for(msi = 0;msi < ms;msi++)
+ 142   1          for(msj = 0;msj < 112;msj++);
+ 143   1      }
+ 144          
+ 145          void delay4us()
+ 146          {
+ 147   1        _nop_();
+ 148   1        _nop_();
+ 149   1        _nop_();
+ 150   1        _nop_();
+ 151   1      }
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =    364    ----
+   CONSTANT SIZE    =   ----    ----
+   XDATA SIZE       =     11    ----
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =   ----    ----
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

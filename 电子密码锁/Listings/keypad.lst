@@ -1,0 +1,120 @@
+C51 COMPILER V9.54   KEYPAD                                                                06/12/2026 14:15:58 PAGE 1   
+
+
+C51 COMPILER V9.54, COMPILATION OF MODULE KEYPAD
+OBJECT MODULE PLACED IN .\Objects\keypad.obj
+COMPILER INVOKED BY: D:\keil project\C51\BIN\C51.EXE keypad.c LARGE OPTIMIZE(8,SPEED) BROWSE DEBUG OBJECTEXTEND PRINT(.\
+                    -Listings\keypad.lst) TABS(2) OBJECT(.\Objects\keypad.obj)
+
+line level    source
+
+   1          /*
+   2           * keypad.c
+   3           *
+   4           *  Created on: Apr 14, 2026
+   5           *      Author: ice feather
+   6           */
+   7          
+   8          #include "keypad.h"
+   9          
+  10          unsigned char Key_Num;
+  11          
+  12          uint8_t Key_GetNum()
+  13          {
+  14   1        uint8_t Temp;
+  15   1        if(Key_Num)
+  16   1        {
+  17   2          Temp=Key_Num;
+  18   2          Key_Num=0;
+  19   2          return Temp;
+  20   2        }
+  21   1        return 0;
+  22   1      }
+  23          
+  24          
+  25          uint8_t Key_GetState()//按键逐列扫描
+  26          {
+  27   1        //第一列数字
+  28   1        L1=0;
+  29   1        L2=1;
+  30   1        L3=1;
+  31   1        
+  32   1        if(H1==0) return 1;
+  33   1        if(H2==0) return 4;
+  34   1        if(H3==0) return 7;
+  35   1        if(H4==0) return 11;//确认
+  36   1      
+  37   1        L1=1;
+  38   1        L2=1;
+  39   1        L3=1;
+  40   1        //第二列数字
+  41   1        L1=1;
+  42   1        L2=0;
+  43   1        L3=1;
+  44   1      
+  45   1        if(H1==0) return 2;
+  46   1        if(H2==0) return 5;
+  47   1        if(H3==0) return 8;
+  48   1        if(H4==0) return 10;//0
+  49   1      
+  50   1        L1=1;
+  51   1        L2=1;
+  52   1        L3=1;
+  53   1        //第三列数字
+  54   1        L1=1;
+C51 COMPILER V9.54   KEYPAD                                                                06/12/2026 14:15:58 PAGE 2   
+
+  55   1        L2=1;
+  56   1        L3=0;
+  57   1      
+  58   1        if(H1==0) return 3;
+  59   1        if(H2==0) return 6;
+  60   1        if(H3==0) return 9;
+  61   1        if(H4==0) return 12;//取消
+  62   1      
+  63   1        L1=1;
+  64   1        L2=1;
+  65   1        L3=1;
+  66   1      
+  67   1        //开门按键
+  68   1        if(OPENDOOR_SWITCH==0) return 13;
+  69   1        if(OPENDOOR_SW==0) return 14;
+  70   1      
+  71   1        return 0;
+  72   1      }
+  73          
+  74          void Key_SysTick()//按键模块调用定时器
+  75          {
+  76   1        static uint8_t count;
+  77   1        static uint8_t Current_State;//本次状态
+  78   1        static uint8_t Previous_State;//上次状态
+  79   1      
+  80   1        count++;
+  81   1      
+  82   1        if(count>=20)//20ms进一次判断
+  83   1        {
+  84   2          count=0;
+  85   2      
+  86   2          Previous_State = Current_State;//把本次状态的值赋给上次状态
+  87   2          Current_State = Key_GetState();
+  88   2      
+  89   2          if(Current_State == 0 && Previous_State != 0)//检测到按键按下以后松手的瞬间
+  90   2          {
+  91   3            Key_Num = Previous_State;
+  92   3          }
+  93   2        }
+  94   1      }
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =    171    ----
+   CONSTANT SIZE    =   ----    ----
+   XDATA SIZE       =      4    ----
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =   ----    ----
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

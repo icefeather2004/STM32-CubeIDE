@@ -1,0 +1,478 @@
+C51 COMPILER V9.54   RC522                                                                 06/03/2026 22:52:44 PAGE 1   
+
+
+C51 COMPILER V9.54, COMPILATION OF MODULE RC522
+OBJECT MODULE PLACED IN .\Objects\rc522.obj
+COMPILER INVOKED BY: D:\keil project\C51\BIN\C51.EXE rc522.c LARGE OPTIMIZE(8,SPEED) BROWSE DEBUG OBJECTEXTEND PRINT(.\L
+                    -istings\rc522.lst) TABS(2) OBJECT(.\Objects\rc522.obj)
+
+line level    source
+
+   1          #include "rc522.h"
+   2          
+   3          /*
+   4          **********************************************************************
+   5          *                         本地全局变量
+   6          **********************************************************************
+   7          */
+   8          // 专用SFR
+   9          sfr   RCAP2LH =   0xCA;
+  10          sfr   T2LH    =   0xCC;                        
+  11          
+  12          // RC522 SPI接口定义
+  13          sbit     MF522_NSS  =    P3^6;    //这是SDA
+  14          sbit     MF522_SCK  =    P3^5;
+  15          sbit     MF522_SI   =    P3^4;
+  16          sbit     MF522_SO   =    P3^3;
+  17          sbit     MF522_RST  =    P3^2;    //RC500片选
+  18          
+  19          uchar UID[4],Temp[4];
+  20          uchar UI0[4]={0x82,0xBE,0xE8,0xBC};   //卡0ID号 82 BE E8 BC
+  21          uchar UI1[4]={0xD7,0xFA,0x16,0x64};   //卡1ID号 D7 FA 16 64
+  22          uchar UI2[4]={0xD7,0x99,0xC2,0x62};   //卡2ID号 D7 99 C2 62
+  23          /****************RC522驱动源码**************************************/
+  24          
+  25          /////////////////////////////////////////////////////////////////////
+  26          //功    能：寻卡
+  27          //参数说明: req_code[IN]:寻卡方式
+  28          //                0x52 = 寻感应区内所有符合14443A标准的卡
+  29          //                0x26 = 寻未进入休眠状态的卡
+  30          //          pTagType[OUT]：卡片类型代码
+  31          //                0x4400 = Mifare_UltraLight
+  32          //                0x0400 = Mifare_One(S50)
+  33          //                0x0200 = Mifare_One(S70)
+  34          //                0x0800 = Mifare_Pro(X)
+  35          //                0x4403 = Mifare_DESFire
+  36          //返    回: 成功返回MI_OK
+  37          /////////////////////////////////////////////////////////////////////
+  38          char PcdRequest(unsigned char req_code,unsigned char *pTagType){
+  39   1         char status;  
+  40   1         unsigned int  unLen;
+  41   1         unsigned char ucComMF522Buf[MAXRLEN]; 
+  42   1         ClearBitMask(Status2Reg,0x08);
+  43   1         WriteRawRC(BitFramingReg,0x07);
+  44   1         SetBitMask(TxControlReg,0x03);
+  45   1         ucComMF522Buf[0] = req_code;
+  46   1         status = PcdComMF522(PCD_TRANSCEIVE,ucComMF522Buf,1,ucComMF522Buf,&unLen);
+  47   1         if ((status == MI_OK) && (unLen == 0x10))
+  48   1         {    
+  49   2             *pTagType     = ucComMF522Buf[0];
+  50   2             *(pTagType+1) = ucComMF522Buf[1];
+  51   2         }
+  52   1         else
+  53   1         {   status = MI_ERR;   }   
+  54   1         return status;
+C51 COMPILER V9.54   RC522                                                                 06/03/2026 22:52:44 PAGE 2   
+
+  55   1      }
+  56          
+  57          /////////////////////////////////////////////////////////////////////
+  58          //功    能：防冲撞
+  59          //参数说明: pSnr[OUT]:卡片序列号，4字节
+  60          //返    回: 成功返回MI_OK
+  61          /////////////////////////////////////////////////////////////////////  
+  62          char PcdAnticoll(unsigned char *pSnr)
+  63          {
+  64   1          char status;
+  65   1          unsigned char i,snr_check=0;
+  66   1          unsigned int  unLen;
+  67   1          unsigned char ucComMF522Buf[MAXRLEN]; 
+  68   1          
+  69   1      
+  70   1          ClearBitMask(Status2Reg,0x08);
+  71   1          WriteRawRC(BitFramingReg,0x00);
+  72   1          ClearBitMask(CollReg,0x80);
+  73   1       
+  74   1          ucComMF522Buf[0] = PICC_ANTICOLL1;
+  75   1          ucComMF522Buf[1] = 0x20;
+  76   1      
+  77   1          status = PcdComMF522(PCD_TRANSCEIVE,ucComMF522Buf,2,ucComMF522Buf,&unLen);
+  78   1      
+  79   1          if (status == MI_OK)
+  80   1          {
+  81   2             for (i=0; i<4; i++)
+  82   2               {   
+  83   3                   *(pSnr+i)  = ucComMF522Buf[i];
+  84   3                   snr_check ^= ucComMF522Buf[i];
+  85   3               }
+  86   2               if (snr_check != ucComMF522Buf[i])
+  87   2               {   status = MI_ERR;    }
+  88   2          }
+  89   1          
+  90   1          SetBitMask(CollReg,0x80);
+  91   1          return status;
+  92   1      }
+  93          
+  94          /////////////////////////////////////////////////////////////////////
+  95          //功    能：复位RC522
+  96          //返    回: 成功返回MI_OK
+  97          /////////////////////////////////////////////////////////////////////
+  98          char PcdReset(void){
+  99   1          MF522_RST=1;
+ 100   1          _nop_();//空机器指令
+ 101   1          MF522_RST=0;
+ 102   1          _nop_();
+ 103   1          MF522_RST=1;
+ 104   1           _nop_();
+ 105   1          WriteRawRC(CommandReg,PCD_RESETPHASE); //往寄出去地址01，写0x0F
+ 106   1        _nop_();
+ 107   1            
+ 108   1      
+ 109   1          WriteRawRC(ModeReg,0x3D);            //和Mifare卡通讯，CRC初始值0x6363，CRCPreset=01
+ 110   1          WriteRawRC(TReloadRegL,30);          //定时器重装值，分为两个8位寄存器，初始值都为0x00      
+ 111   1          WriteRawRC(TReloadRegH,0);
+ 112   1          WriteRawRC(TModeReg,0x8D);           //内部定时器的设置1000 1101,后四位为TPrescalerReg的高四位
+ 113   1          WriteRawRC(TPrescalerReg,0x3E);      //为TPregScaler低8位，Ftimer = 6.78MHZ/TPreScaler
+ 114   1          WriteRawRC(TxAutoReg,0x40);     
+ 115   1          return MI_OK;
+ 116   1      }
+C51 COMPILER V9.54   RC522                                                                 06/03/2026 22:52:44 PAGE 3   
+
+ 117          //////////////////////////////////////////////////////////////////////
+ 118          //设置RC632的工作方式 
+ 119          //////////////////////////////////////////////////////////////////////
+ 120          char M500PcdConfigISOType(unsigned char type){
+ 121   1         if (type == 'A')                     //ISO14443_A
+ 122   1         { 
+ 123   2             ClearBitMask(Status2Reg,0x08);
+ 124   2             WriteRawRC(ModeReg,0x3D);//3
+ 125   2             WriteRawRC(RxSelReg,0x86);//
+ 126   2             WriteRawRC(RFCfgReg,0x7F);   //4F
+ 127   2             WriteRawRC(TReloadRegL,30);//tmoLength);// TReloadVal = 'h6a =tmoLength(dec) 
+ 128   2           WriteRawRC(TReloadRegH,0);
+ 129   2             WriteRawRC(TModeReg,0x8D);
+ 130   2           WriteRawRC(TPrescalerReg,0x3E);
+ 131   2            delayms(10);
+ 132   2             PcdAntennaOn();
+ 133   2         }
+ 134   1         else{ return -1; }
+ 135   1         
+ 136   1         return MI_OK;
+ 137   1      }
+ 138          /////////////////////////////////////////////////////////////////////
+ 139          //功    能：读RC632寄存器
+ 140          //参数说明：Address[IN]:寄存器地址
+ 141          //返    回：读出的值
+ 142          /////////////////////////////////////////////////////////////////////
+ 143          unsigned char ReadRawRC(unsigned char Address){
+ 144   1           unsigned char i, ucAddr;
+ 145   1           unsigned char ucResult=0;
+ 146   1      
+ 147   1           MF522_SCK = 0;
+ 148   1           MF522_NSS = 0;
+ 149   1           ucAddr = ((Address<<1)&0x7E)|0x80;
+ 150   1      
+ 151   1           for(i=8;i>0;i--)
+ 152   1           {
+ 153   2               MF522_SI = ((ucAddr&0x80)==0x80);
+ 154   2               MF522_SCK = 1;
+ 155   2               ucAddr <<= 1;
+ 156   2               MF522_SCK = 0;
+ 157   2           }
+ 158   1      
+ 159   1           for(i=8;i>0;i--)
+ 160   1           {
+ 161   2               MF522_SCK = 1;
+ 162   2               ucResult <<= 1;
+ 163   2               ucResult|=(bit)MF522_SO;
+ 164   2               MF522_SCK = 0;
+ 165   2           }
+ 166   1      
+ 167   1           MF522_NSS = 1;
+ 168   1           MF522_SCK = 1;
+ 169   1           return ucResult;
+ 170   1      } 
+ 171          
+ 172          /////////////////////////////////////////////////////////////////////
+ 173          //功    能：写RC632寄存器
+ 174          //参数说明：Address[IN]:寄存器地址
+ 175          //          value[IN]:写入的值
+ 176          /////////////////////////////////////////////////////////////////////
+ 177          void WriteRawRC(unsigned char Address, unsigned char value){  
+ 178   1          unsigned char i, ucAddr;
+C51 COMPILER V9.54   RC522                                                                 06/03/2026 22:52:44 PAGE 4   
+
+ 179   1      
+ 180   1          MF522_SCK = 0;
+ 181   1          MF522_NSS = 0;
+ 182   1          ucAddr = ((Address<<1)&0x7E);
+ 183   1      
+ 184   1          for(i=8;i>0;i--)
+ 185   1          {
+ 186   2              MF522_SI = ((ucAddr&0x80)==0x80);
+ 187   2              MF522_SCK = 1;
+ 188   2              ucAddr <<= 1;
+ 189   2              MF522_SCK = 0;
+ 190   2          }
+ 191   1      
+ 192   1          for(i=8;i>0;i--)
+ 193   1          {
+ 194   2              MF522_SI = ((value&0x80)==0x80);
+ 195   2              MF522_SCK = 1;
+ 196   2              value <<= 1;
+ 197   2              MF522_SCK = 0;
+ 198   2          }
+ 199   1          MF522_NSS = 1;
+ 200   1          MF522_SCK = 1;
+ 201   1      }
+ 202          
+ 203          /////////////////////////////////////////////////////////////////////
+ 204          //功    能：置RC522寄存器位
+ 205          //参数说明：reg[IN]:寄存器地址
+ 206          //          mask[IN]:置位值
+ 207          /////////////////////////////////////////////////////////////////////
+ 208          void SetBitMask(unsigned char reg,unsigned char mask)  
+ 209          {
+ 210   1          char tmp = 0x00;
+ 211   1          tmp = ReadRawRC(reg);
+ 212   1          WriteRawRC(reg,tmp | mask);  // set bit mask
+ 213   1      }
+ 214          
+ 215          /////////////////////////////////////////////////////////////////////
+ 216          //功    能：清RC522寄存器位
+ 217          //参数说明：reg[IN]:寄存器地址
+ 218          //          mask[IN]:清位值
+ 219          /////////////////////////////////////////////////////////////////////
+ 220          void ClearBitMask(unsigned char reg,unsigned char mask)  
+ 221          {
+ 222   1          char tmp = 0x0;
+ 223   1          tmp = ReadRawRC(reg);
+ 224   1          WriteRawRC(reg, tmp & ~mask);  // clear bit mask
+ 225   1      }
+ 226          
+ 227          /////////////////////////////////////////////////////////////////////
+ 228          //功    能：通过RC522和ISO14443卡通讯
+ 229          //参数说明：Command[IN]:RC522命令字
+ 230          //          pInData[IN]:通过RC522发送到卡片的数据
+ 231          //          InLenByte[IN]:发送数据的字节长度
+ 232          //          pOutData[OUT]:接收到的卡片返回数据
+ 233          //          *pOutLenBit[OUT]:返回数据的位长度
+ 234          /////////////////////////////////////////////////////////////////////
+ 235          char PcdComMF522(unsigned char Command, 
+ 236                           unsigned char *pInData, 
+ 237                           unsigned char InLenByte,
+ 238                           unsigned char *pOutData, 
+ 239                           unsigned int  *pOutLenBit)
+ 240          {
+C51 COMPILER V9.54   RC522                                                                 06/03/2026 22:52:44 PAGE 5   
+
+ 241   1          char status = MI_ERR;
+ 242   1          unsigned char irqEn   = 0x00;
+ 243   1          unsigned char waitFor = 0x00;
+ 244   1          unsigned char lastBits;
+ 245   1          unsigned char n;
+ 246   1          unsigned int i;
+ 247   1          switch (Command)
+ 248   1          {
+ 249   2             case PCD_AUTHENT:
+ 250   2                irqEn   = 0x12;
+ 251   2                waitFor = 0x10;
+ 252   2                break;
+ 253   2             case PCD_TRANSCEIVE:
+ 254   2                irqEn   = 0x77;
+ 255   2                waitFor = 0x30;
+ 256   2                break;
+ 257   2             default:
+ 258   2               break;
+ 259   2          }
+ 260   1         
+ 261   1          WriteRawRC(ComIEnReg,irqEn|0x80);
+ 262   1          ClearBitMask(ComIrqReg,0x80);
+ 263   1          WriteRawRC(CommandReg,PCD_IDLE);
+ 264   1          SetBitMask(FIFOLevelReg,0x80);
+ 265   1          
+ 266   1          for (i=0; i<InLenByte; i++)
+ 267   1          {   WriteRawRC(FIFODataReg, pInData[i]);    }
+ 268   1          WriteRawRC(CommandReg, Command);
+ 269   1         
+ 270   1          
+ 271   1          if (Command == PCD_TRANSCEIVE)
+ 272   1          {    SetBitMask(BitFramingReg,0x80);  }
+ 273   1          
+ 274   1      //    i = 600;//根据时钟频率调整，操作M1卡最大等待时间25ms
+ 275   1       i = 2000;//900,1100,1700,2000,2700
+ 276   1          do 
+ 277   1          {
+ 278   2               n = ReadRawRC(ComIrqReg);
+ 279   2               i--;
+ 280   2          }
+ 281   1          while ((i!=0) && !(n&0x01) && !(n&waitFor));
+ 282   1          ClearBitMask(BitFramingReg,0x80);
+ 283   1              
+ 284   1          if (i!=0)
+ 285   1          {    
+ 286   2               if(!(ReadRawRC(ErrorReg)&0x1B))
+ 287   2               {
+ 288   3                   status = MI_OK;
+ 289   3                   if (n & irqEn & 0x01)
+ 290   3                   {   status = MI_NOTAGERR;   }
+ 291   3                   if (Command == PCD_TRANSCEIVE)
+ 292   3                   {
+ 293   4                      n = ReadRawRC(FIFOLevelReg);
+ 294   4                      lastBits = ReadRawRC(ControlReg) & 0x07;
+ 295   4                      if (lastBits)
+ 296   4                      {   *pOutLenBit = (n-1)*8 + lastBits;   }
+ 297   4                      else
+ 298   4                      {   *pOutLenBit = n*8;   }
+ 299   4                      if (n == 0)
+ 300   4                      {   n = 1;    }
+ 301   4                      if (n > MAXRLEN)
+ 302   4                      {   n = MAXRLEN;   }
+C51 COMPILER V9.54   RC522                                                                 06/03/2026 22:52:44 PAGE 6   
+
+ 303   4                      for (i=0; i<n; i++)
+ 304   4                      {   pOutData[i] = ReadRawRC(FIFODataReg);    }
+ 305   4              
+ 306   4                  }
+ 307   3               }
+ 308   2               else
+ 309   2               {   status = MI_ERR;   }
+ 310   2         }
+ 311   1         
+ 312   1      
+ 313   1         SetBitMask(ControlReg,0x80);           // stop timer now
+ 314   1         WriteRawRC(CommandReg,PCD_IDLE); 
+ 315   1         return status;
+ 316   1      }
+ 317          
+ 318          
+ 319          /////////////////////////////////////////////////////////////////////
+ 320          //开启天线  
+ 321          //每次启动或关闭天险发射之间应至少有1ms的间隔
+ 322          /////////////////////////////////////////////////////////////////////
+ 323          void PcdAntennaOn(){
+ 324   1          unsigned char i;
+ 325   1          i = ReadRawRC(TxControlReg);
+ 326   1          if (!(i & 0x03))
+ 327   1          {
+ 328   2              SetBitMask(TxControlReg, 0x03);
+ 329   2          }
+ 330   1      }
+ 331          
+ 332          
+ 333          /////////////////////////////////////////////////////////////////////
+ 334          //关闭天线
+ 335          /////////////////////////////////////////////////////////////////////
+ 336          void PcdAntennaOff()
+ 337          {
+ 338   1          ClearBitMask(TxControlReg, 0x03);
+ 339   1      }
+ 340          
+ 341          
+ 342          
+ 343          /////////////////////////////////////////////////////////////////////
+ 344          //功    能：扣款和充值
+ 345          //参数说明: dd_mode[IN]：命令字
+ 346          //               0xC0 = 扣款
+ 347          //               0xC1 = 充值
+ 348          //          addr[IN]：钱包地址
+ 349          //          pValue[IN]：4字节增(减)值，低位在前
+ 350          //返    回: 成功返回MI_OK
+ 351          /////////////////////////////////////////////////////////////////////                 
+ 352          char PcdValue(unsigned char dd_mode,unsigned char addr,unsigned char *pValue)
+ 353          {
+ 354   1          char status;
+ 355   1          unsigned int  unLen;
+ 356   1          unsigned char i,ucComMF522Buf[MAXRLEN]; 
+ 357   1          
+ 358   1          ucComMF522Buf[0] = dd_mode;
+ 359   1          ucComMF522Buf[1] = addr;
+ 360   1          CalulateCRC(ucComMF522Buf,2,&ucComMF522Buf[2]);
+ 361   1       
+ 362   1          status = PcdComMF522(PCD_TRANSCEIVE,ucComMF522Buf,4,ucComMF522Buf,&unLen);
+ 363   1      
+ 364   1          if ((status != MI_OK) || (unLen != 4) || ((ucComMF522Buf[0] & 0x0F) != 0x0A))
+C51 COMPILER V9.54   RC522                                                                 06/03/2026 22:52:44 PAGE 7   
+
+ 365   1          {   status = MI_ERR;   }        
+ 366   1          if (status == MI_OK)
+ 367   1          {
+ 368   2              memcpy(ucComMF522Buf, pValue, 4);
+ 369   2              for (i=0; i<16; i++)
+ 370   2              {    ucComMF522Buf[i] = *(pValue+i);   }
+ 371   2              CalulateCRC(ucComMF522Buf,4,&ucComMF522Buf[4]);
+ 372   2              unLen = 0;
+ 373   2              status = PcdComMF522(PCD_TRANSCEIVE,ucComMF522Buf,6,ucComMF522Buf,&unLen);
+ 374   2              if (status != MI_ERR)
+ 375   2              {    status = MI_OK;    }
+ 376   2          }
+ 377   1          
+ 378   1          if (status == MI_OK)
+ 379   1          {
+ 380   2              ucComMF522Buf[0] = PICC_TRANSFER;
+ 381   2              ucComMF522Buf[1] = addr;
+ 382   2              CalulateCRC(ucComMF522Buf,2,&ucComMF522Buf[2]); 
+ 383   2         
+ 384   2              status = PcdComMF522(PCD_TRANSCEIVE,ucComMF522Buf,4,ucComMF522Buf,&unLen);
+ 385   2      
+ 386   2              if ((status != MI_OK) || (unLen != 4) || ((ucComMF522Buf[0] & 0x0F) != 0x0A))
+ 387   2              {   status = MI_ERR;   }
+ 388   2          }
+ 389   1          return status;
+ 390   1      }
+ 391          
+ 392          void RFID_Init(void)                  //RFID模块初始化
+ 393          {
+ 394   1        PcdReset();                         //复位RC522
+ 395   1        PcdAntennaOff();                    //关天线    
+ 396   1        PcdAntennaOn();                     //开天线
+ 397   1        M500PcdConfigISOType('A');
+ 398   1      }
+ 399            
+ 400          int Compare(uchar a[4],uchar b[4])    //卡ID比较函数
+ 401          {
+ 402   1        uchar ci,cj;
+ 403   1        for(ci=0;ci<4;ci++)
+ 404   1        {
+ 405   2          if(a[ci]==b[ci])
+ 406   2          {
+ 407   3            cj++;
+ 408   3          }
+ 409   2        }
+ 410   1        if(cj==4) {cj = 0;return 1;}
+ 411   1        else return 0;
+ 412   1      }
+ 413          
+ 414          char Rc522Test(void)                    //获取卡编号函数，返回卡编号1-3，非系统录入卡返回0，没有识别到卡返回-1
+ 415          {
+ 416   1        char cardno;
+ 417   1        if (PcdRequest(0x52, Temp) == MI_OK)
+ 418   1        {
+ 419   2          if (PcdAnticoll(UID) == MI_OK)
+ 420   2          {
+ 421   3            cardno=0; 
+ 422   3            if(UID[0]==UI0[0]&&UID[1]==UI0[1]&&UID[2]==UI0[2]&&UID[3]==UI0[3])
+ 423   3            {
+ 424   4              cardno=1;
+ 425   4            }
+ 426   3            else if(UID[0]==UI1[0]&&UID[1]==UI1[1]&&UID[2]==UI1[2]&&UID[3]==UI1[3])
+C51 COMPILER V9.54   RC522                                                                 06/03/2026 22:52:44 PAGE 8   
+
+ 427   3            {
+ 428   4              cardno=2;
+ 429   4            }
+ 430   3            else if(UID[0]==UI2[0]&&UID[1]==UI2[1]&&UID[2]==UI2[2]&&UID[3]==UI2[3])
+ 431   3            {
+ 432   4              cardno=3;
+ 433   4            }
+ 434   3            else cardno = 0;
+ 435   3          }
+ 436   2          else cardno = -1;
+ 437   2        }
+ 438   1        else cardno = -1;
+ 439   1        return cardno;
+ 440   1      }
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =   1789    ----
+   CONSTANT SIZE    =   ----    ----
+   XDATA SIZE       =     20      99
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =   ----    ----
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)
