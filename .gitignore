@@ -1,5 +1,29 @@
+# STM32CubeIDE / Eclipse
 Debug/
 Release/
 .settings/
+.mxproject
 *.launch
+
+# Keil C51 / MDK
+Listings/
+Objects/
+*.uvgui.*
+*.uvopt
+*.uvoptx
+*.lst
+*.obj
+*.m51
+*.lnp
+*.__i
+*.build_log.htm
+*.hex
+*.bin
+*.axf
+
+# Archives & OS files
 *.zip
+*.bak
+*.tmp
+.DS_Store
+Thumbs.db
